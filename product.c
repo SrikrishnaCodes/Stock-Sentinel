@@ -59,6 +59,12 @@ void addProduct(Inventory *inv) {
         printf("Enter Product ID: ");
         newProduct.id = get_int();
 
+        if (newProduct.id <= 0) {
+            printf(RED "[ERROR] Product ID must be a positive number." RESET "\n");
+            printf("------------------------------------------\n");
+            continue;
+        }
+
         // Check for duplicate product ID
         int isDuplicate = 0;
         for (int i = 0; i < inv->productCount; i++) {
@@ -336,12 +342,28 @@ void deleteProduct(Inventory *inv) {
                 return;
             }
 
+            int deletedProductId = inv->products[i].id;
+            int batchWriteIndex = 0;
+            int removedBatchCount = 0;
+
+            for (int j = 0; j < inv->batchCount; j++) {
+                if (inv->batches[j].productId == deletedProductId) {
+                    removedBatchCount++;
+                } else {
+                    inv->batches[batchWriteIndex++] = inv->batches[j];
+                }
+            }
+            inv->batchCount = batchWriteIndex;
+
             // Shift all products after the found product one position to the left
             for (int j = i; j < inv->productCount - 1; j++) {
                 inv->products[j] = inv->products[j + 1];
             }
             inv->productCount--; // Decrease the product count
             printf(GREEN "[SUCCESS] Product with ID %d deleted successfully!" RESET "\n", searchId);
+            if (removedBatchCount > 0) {
+                printf(YELLOW "[INFO] Also removed %d associated batch(es)." RESET "\n", removedBatchCount);
+            }
             return;
         }
     }

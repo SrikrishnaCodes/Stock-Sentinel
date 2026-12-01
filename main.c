@@ -5,6 +5,8 @@
 #include "menu.h"
 #include "product.h"
 #include "batch.h"
+#include "expiry.h"
+#include "stock.h"
 
 int main(void){
     Inventory inventory = {0};
@@ -22,17 +24,13 @@ int main(void){
         printf(BLUE "        & EXPIRY MONITORING SYSTEM" RESET "\n");
         printf("==========================================\n");
         printf("1. Product Management\n");
-        printf("2. Batch & Expiry Tracking\n");
-        printf("3. View Expiry Alerts\n");
-        printf("4. Stock Management\n");
+        printf("2. Batch Management\n");
+        printf("3. Expiry Alerts\n");
+        printf("4. Stock Movement / Record Sales\n");
         printf("5. Low-Stock Alerts\n");
-        printf("6. FEFO Recommendations\n");
-        printf("7. Record Sales\n");
-        printf("8. Stock Movement History\n");
-        printf("9. Reports & Analytics\n");
-        printf("10. Save and Exit\n");
+        printf("6. Save and Exit\n");
 
-        menu_option = get_choice(10);
+        menu_option = get_choice(6);
 
         switch (menu_option){
             case 1:
@@ -41,9 +39,15 @@ int main(void){
             case 2:
                 batchMenu(inv);
                 break;
+            case 3:
+                expiryMenu(inv);
+                break;
+            case 4:
+                stockMenu(inv);
+                break;
         }
 
-    } while (menu_option != 10);
+    } while (menu_option != 6);
 
     saveInventory(inv);
 
