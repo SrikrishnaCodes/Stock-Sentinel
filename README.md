@@ -10,7 +10,7 @@ The system uses a product and batch-based approach to maintain inventory records
 - **Product Management:** Add, view, search, update and delete product records.
 - **Batch Management:** Maintain multiple batches for each product with separate quantities and expiry dates.
 - **Expiry Monitoring:** Identify expired and near-expiry batches.
-- **Stock Management:** Track available stock quantities.
+- **Stock Management:** Record sales using FEFO and view saved sales history.
 - **Low-Stock Alerts:** Identify products whose stock falls below their minimum stock level.
 - **FEFO Recommendations:** Prioritize batches with earlier expiry dates (First Expired, First Out).
 

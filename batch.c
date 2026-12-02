@@ -195,7 +195,7 @@ void viewBatchesByProduct(Inventory *inv) {
     for (int i = 0; i < inv->batchCount; i++) {
         if (inv->batches[i].productId == productId) {
             if (!found) {
-                printf(GREEN "[INFO] Batches for Product ID %d:" RESET "\n", productId);
+                printf(YELLOW "[INFO] Batches for Product ID %d:" RESET "\n", productId);
             }
             found = 1;
             printf("------------------------------------------\n");

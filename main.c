@@ -1,4 +1,5 @@
 #include <stdbool.h>
+#include <errno.h>
 #include <stdio.h>
 
 #include "inventory.h"
@@ -45,13 +46,17 @@ int main(void){
             case 4:
                 stockMenu(inv);
                 break;
+            case 5:
+                viewLowStockAlerts(inv);
+                break;
         }
 
     } while (menu_option != 6);
 
     saveInventory(inv);
 
-    printf("\nThank You for using STOCK SENTINEL\n");
+    printf(GREEN "Thank You for using STOCK SENTINEL\n" RESET);
+    printf("------------------------------------------\n");
 
     return 0;
 }
@@ -159,14 +164,60 @@ float get_float(void){
 }
 
 void loadInventory(Inventory *inv){
+    inv->salesHistoryCount = 0;
+    inv->salesHistoryReady = 0;
+
+    FILE *historyfile = fopen("movements.dat", "rb");
+    if (historyfile == NULL) {
+        if (errno == ENOENT)
+            inv->salesHistoryReady = 1;
+        else
+            printf(RED "[ERROR] Unable to open movements.dat; sales are disabled." RESET "\n");
+    } 
+    else {
+        int historyCount;
+        bool historyValid = fread(&historyCount, sizeof(historyCount), 1, historyfile) == 1;
+        if (historyValid && (historyCount < 0 || historyCount > MAX_SALES_HISTORY))
+            historyValid = false;
+
+        for (int i = 0; historyValid && i < historyCount; i++) {
+            SaleRecord sale = {0};
+            historyValid =
+                fread(&sale.year, sizeof(sale.year), 1, historyfile) == 1 &&
+                fread(&sale.month, sizeof(sale.month), 1, historyfile) == 1 &&
+                fread(&sale.day, sizeof(sale.day), 1, historyfile) == 1 &&
+                fread(&sale.hour, sizeof(sale.hour), 1, historyfile) == 1 &&
+                fread(&sale.minute, sizeof(sale.minute), 1, historyfile) == 1 &&
+                fread(&sale.productId, sizeof(sale.productId), 1, historyfile) == 1 &&
+                fread(sale.productName, sizeof(sale.productName), 1, historyfile) == 1 &&
+                fread(&sale.quantity, sizeof(sale.quantity), 1, historyfile) == 1 &&
+                fread(&sale.total, sizeof(sale.total), 1, historyfile) == 1;
+
+            if (historyValid && (sale.productId <= 0 || sale.quantity <= 0 || sale.total < 0.0f)) {
+                historyValid = false;
+            }
+            if (historyValid) {
+                sale.productName[sizeof(sale.productName) - 1] = '\0';
+                inv->salesHistory[inv->salesHistoryCount++] = sale;
+            }
+        }
+
+        fclose(historyfile);
+        if (historyValid)
+            inv->salesHistoryReady = 1;
+        else {
+            inv->salesHistoryCount = 0;
+            printf(RED "[ERROR] Invalid movements.dat; sales are disabled." RESET "\n");
+        }
+    }
+
     FILE *prodfile = fopen("products.dat", "rb");
     FILE *batchfile = fopen("batches.dat", "rb");
 
     if (prodfile == NULL){
         printf(RED "[ERROR] Unable to open products.dat." RESET "\n");
-        if (batchfile != NULL) {
+        if (batchfile != NULL)
             fclose(batchfile);
-        }
         return;
     }
     if (batchfile == NULL){
@@ -237,5 +288,45 @@ void saveInventory(Inventory *inv){
 
     fclose(prodfile);
     fclose(batchfile);
+
+    if (!inv->salesHistoryReady) {
+        printf(RED "[ERROR] Sale history was not loaded; movements.dat was not overwritten." RESET "\n");
+        return;
+    }
+    if (inv->salesHistoryCount < 0 || inv->salesHistoryCount > MAX_SALES_HISTORY) {
+        printf(RED "[ERROR] Invalid in-memory sale history; movements.dat was not saved." RESET "\n");
+        return;
+    }
+
+    const char *temporaryPath = "movements.dat.tmp";
+    FILE *historyfile = fopen(temporaryPath, "wb");
+    if (historyfile == NULL) {
+        printf(RED "[ERROR] Unable to write movements.dat." RESET "\n");
+        return;
+    }
+
+    bool historyWriteSucceeded =
+        fwrite(&inv->salesHistoryCount, sizeof(inv->salesHistoryCount), 1, historyfile) == 1;
+    for (int i = 0; historyWriteSucceeded && i < inv->salesHistoryCount; i++) {
+        const SaleRecord *sale = &inv->salesHistory[i];
+        historyWriteSucceeded =
+            fwrite(&sale->year, sizeof(sale->year), 1, historyfile) == 1 &&
+            fwrite(&sale->month, sizeof(sale->month), 1, historyfile) == 1 &&
+            fwrite(&sale->day, sizeof(sale->day), 1, historyfile) == 1 &&
+            fwrite(&sale->hour, sizeof(sale->hour), 1, historyfile) == 1 &&
+            fwrite(&sale->minute, sizeof(sale->minute), 1, historyfile) == 1 &&
+            fwrite(&sale->productId, sizeof(sale->productId), 1, historyfile) == 1 &&
+            fwrite(sale->productName, sizeof(sale->productName), 1, historyfile) == 1 &&
+            fwrite(&sale->quantity, sizeof(sale->quantity), 1, historyfile) == 1 &&
+            fwrite(&sale->total, sizeof(sale->total), 1, historyfile) == 1;
+    }
+
+    if (fclose(historyfile) != 0) {
+        historyWriteSucceeded = false;
+    }
+    if (!historyWriteSucceeded || rename(temporaryPath, "movements.dat") != 0) {
+        remove(temporaryPath);
+        printf(RED "[ERROR] Unable to save movements.dat." RESET "\n");
+    }
 }
 
